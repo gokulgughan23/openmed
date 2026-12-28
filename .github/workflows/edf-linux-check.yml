@@ -1,0 +1,37 @@
+name: EDF Linux check
+on:
+  push:
+    branches: [swift-linux-check]
+permissions:
+  contents: read
+jobs:
+  edf:
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint the two EDF files
+        run: >-
+          swift format lint --strict --configuration .swift-format
+          swift/OpenMedKit/Sources/OpenMedKit/EDFReader.swift
+          swift/OpenMedKit/Tests/OpenMedKitTests/EDFReaderTests.swift
+      - name: Build and test the EDF reader on its own
+        if: always()
+        run: |
+          mkdir -p edf/Sources/OpenMedKit edf/Tests/OpenMedKitTests
+          cp swift/OpenMedKit/Sources/OpenMedKit/EDFReader.swift edf/Sources/OpenMedKit/
+          cp swift/OpenMedKit/Tests/OpenMedKitTests/EDFReaderTests.swift edf/Tests/OpenMedKitTests/
+          cat > edf/Package.swift <<'EOF'
+          // swift-tools-version: 5.10
+          import PackageDescription
+          let package = Package(
+              name: "OpenMedKit",
+              targets: [
+                  .target(name: "OpenMedKit"),
+                  .testTarget(name: "OpenMedKitTests", dependencies: ["OpenMedKit"]),
+              ]
+          )
+          EOF
+          cd edf
+          swift test
